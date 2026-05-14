@@ -1,0 +1,1 @@
+# citadel/training — Pipeline orchestration

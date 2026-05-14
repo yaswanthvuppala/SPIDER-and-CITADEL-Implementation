@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDEs and notebooks
+.vscode/
+.idea/
+.ipynb_checkpoints/
+
+# Datasets and generated artifacts
+datasets/raw/
+datasets/processed/
+!datasets/sample/
+**/checkpoints/
+**/outputs/
+**/logs/
+**/runs/
+tensorboard/
+wandb/
+!**/.gitkeep
+
+# Model files
+*.h5
+*.keras
+*.ckpt
+*.pt
+*.pth
+*.onnx
+
+# Local environment files
+.env
+.env.*
+
+# OS files
+.DS_Store
+Thumbs.db

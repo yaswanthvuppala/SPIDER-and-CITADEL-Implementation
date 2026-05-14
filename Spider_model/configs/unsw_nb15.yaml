@@ -1,0 +1,14 @@
+dataset_name: "UNSW-NB15"
+n_tasks: 9
+features: 202
+scaler: "minmax"
+batch_size: 256
+learning_rate: 0.001
+buffer_size: 1000
+gpm_threshold: 0.97
+max_epochs: 100
+patience: 10
+labeled_ratio: 0.20
+val_ratio: 0.05
+test_ratio: 0.25
+hidden_units: [100, 250, 500, 150, 50]

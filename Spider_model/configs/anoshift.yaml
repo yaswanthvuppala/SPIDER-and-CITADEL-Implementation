@@ -1,0 +1,14 @@
+dataset_name: "AnoShift"
+n_tasks: 10
+features: 18
+scaler: "standard"
+batch_size: 256
+learning_rate: 0.001
+buffer_size: 1000
+gpm_threshold: 0.97
+max_epochs: 100
+patience: 3
+labeled_ratio: 0.20
+val_ratio: 0.05
+test_ratio: 0.25
+hidden_units: [100, 250, 50]

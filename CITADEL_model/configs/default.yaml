@@ -1,0 +1,53 @@
+# ============================================================
+# CITADEL — Default Configuration
+# Continual Anomaly Detection for IoT Intrusion Detection
+# ============================================================
+
+data:
+  # Paths to dataset CSV files (combined into single DataFrame)
+  train_path: "datasets/raw/unsw_nb15/UNSW_NB15_training-set.csv"
+  test_path: "datasets/raw/unsw_nb15/UNSW_NB15_testing-set.csv"
+  label_col: "label"
+  # Columns to drop (non-numeric identifiers and categoricals)
+  drop_cols: ["id", "proto", "service", "state", "attack_cat"]
+  test_size: 0.3
+
+feature_selection:
+  variance_threshold: 0.95
+  top_k: 31
+
+tabular_to_image:
+  img_size: 8
+
+mae:
+  latent_dim: 64
+  mask_ratio: 0.75
+  epochs: 20
+  batch_size: 64
+  learning_rate: 0.001
+
+lof:
+  n_neighbors: 20
+  contamination: 0.1
+
+continual_learning:
+  n_concepts: 5
+  memory_capacity: 5000
+  quota: 1000
+  n_bins: 20
+  L_max: 10
+  lambda: 5.5
+  gamma: 2.0
+  drift_alpha: 0.05
+
+output:
+  base_dir: "CITADEL_model/outputs"
+  checkpoints_dir: "CITADEL_model/checkpoints"
+  results_dir: "CITADEL_model/outputs/reports"
+  plots_dir: "CITADEL_model/outputs/plots"
+  logs_dir: "CITADEL_model/outputs/logs"
+
+hardware:
+  mixed_precision: false
+  gpu_memory_growth: true
+  seed: 42
