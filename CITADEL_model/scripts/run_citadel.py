@@ -56,6 +56,8 @@ def main():
     parser.add_argument("--output-dir", type=str,
                         default=str(PROJECT_ROOT / "outputs"),
                         help="Output directory")
+    parser.add_argument("--train_csv", type=str, help="Path to training CSV (overrides config)")
+    parser.add_argument("--test_csv", type=str, help="Path to testing CSV (overrides config)")
     args = parser.parse_args()
 
     print("=" * 65)
@@ -89,9 +91,15 @@ def main():
     )
 
     csv_paths = []
-    for key in ["train_path", "test_path"]:
-        if key in data_cfg:
-            csv_paths.append(str(resolve_repo_path(data_cfg[key], PROJECT_ROOT)))
+    if args.train_csv:
+        csv_paths.append(args.train_csv)
+    elif "train_path" in data_cfg:
+        csv_paths.append(str(resolve_repo_path(data_cfg["train_path"], PROJECT_ROOT)))
+        
+    if args.test_csv:
+        csv_paths.append(args.test_csv)
+    elif "test_path" in data_cfg:
+        csv_paths.append(str(resolve_repo_path(data_cfg["test_path"], PROJECT_ROOT)))
 
     df = loader.load(*csv_paths)
 
