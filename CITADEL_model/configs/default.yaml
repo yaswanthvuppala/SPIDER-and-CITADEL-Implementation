@@ -31,8 +31,8 @@ lof:
   contamination: 0.1
 
 continual_learning:
-  n_concepts: 5
-  memory_capacity: 5000
+  n_concepts: 9
+  memory_capacity: 9000
   quota: 1000
   n_bins: 20
   L_max: 10
