@@ -12,6 +12,8 @@ import numpy as np
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.model_selection import train_test_split
 
+from shared.preprocessing import load_benchmark_split
+
 
 class IntrusionDataLoader:
     """Load, preprocess, normalize, and split IoT intrusion datasets.
@@ -57,6 +59,28 @@ class IntrusionDataLoader:
         print(f"  [DataLoader] Combined shape after cleaning: {combined.shape}")
         return combined
 
+    def load_benchmark(
+        self,
+        dataset_name: str,
+        dataset_root: str | None = None,
+        random_state: int = 42,
+    ):
+        """Load a supported benchmark preset as prepared train/test arrays."""
+        split = load_benchmark_split(
+            dataset_name,
+            dataset_root=dataset_root,
+            random_state=random_state,
+        )
+        X = np.vstack([split.X_train, split.X_test])
+        y = np.concatenate([split.y_train, split.y_test]).astype(int)
+        self.feature_names_ = split.feature_names
+        print(
+            f"  [DataLoader] {dataset_name} preset: "
+            f"train={split.X_train.shape}, test={split.X_test.shape}, "
+            f"features={len(split.feature_names)}"
+        )
+        return X, y, split.feature_names
+
     def preprocess(self, df: pd.DataFrame):
         """Separate features and labels, drop unwanted columns, normalize.
 
@@ -75,15 +99,20 @@ class IntrusionDataLoader:
             Names of the retained feature columns.
         """
         # Extract labels
-        y = df[self.label_col].values.astype(int)
+        labels = df[self.label_col]
+        if labels.dtype == object:
+            y = (labels.astype(str).str.strip().str.upper() != "BENIGN").astype(int).values
+        else:
+            y = labels.values.astype(int)
 
         # Drop label and unwanted columns
         cols_to_drop = [c for c in self.drop_cols + [self.label_col]
                         if c in df.columns]
         X = df.drop(columns=cols_to_drop)
 
-        # Keep only numeric columns
-        X = X.select_dtypes(include=[np.number])
+        # Keep numeric columns and encode simple categoricals when present
+        X = pd.get_dummies(X, drop_first=False)
+        X = X.select_dtypes(include=[np.number, "bool"])
         self.feature_names_ = list(X.columns)
 
         # Min-Max normalize

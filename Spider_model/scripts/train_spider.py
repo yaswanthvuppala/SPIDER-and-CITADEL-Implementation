@@ -10,6 +10,8 @@ REPO_ROOT = PROJECT_ROOT.parent
 SRC_DIR = PROJECT_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from spider.dataloaders.nid_datamodule import NIDDataModule
 from spider.models.fc_network import build_fc_model
@@ -24,6 +26,8 @@ def main():
     parser.add_argument("--labeled_ratio", type=float, default=0.20, help="Ratio of labeled data")
     parser.add_argument("--train_csv", type=str, help="Path to training CSV")
     parser.add_argument("--test_csv", type=str, help="Path to testing CSV")
+    parser.add_argument("--dataset_root", type=str, default=str(REPO_ROOT / "datasets"),
+                        help="Root containing benchmark dataset folders")
     parser.add_argument("--epochs", type=int, default=100, help="Max epochs per task")
     parser.add_argument("--mock_data", action="store_true", help="Generate mock dataset if CSV is missing")
     args = parser.parse_args()
@@ -49,18 +53,16 @@ def main():
             print(f"Loading Train: {args.train_csv} and Test: {args.test_csv}")
             X_train, y_train = datamodule.load_and_preprocess(args.train_csv)
             X_test, y_test = datamodule.load_and_preprocess(args.test_csv)
-            # Create tasks from training set
-            tasks = datamodule.create_tasks(X_train, y_train)
-            # Override task test sets with a split of the global test set if desired, 
-            # or just add a global test evaluator.
-            # For CL properties, we need to see forgetting. 
-            # We will shuffle and split the test set into same number of tasks to evaluate forgetting.
-            test_indices = np.random.permutation(len(X_test))
-            test_splits = np.array_split(test_indices, len(tasks))
-            for i, idx in enumerate(test_splits):
-                tasks[i]["X_test"] = X_test[idx]
-                tasks[i]["y_test"] = y_test[idx]
-                tasks[i]["test_ds"] = tf.data.Dataset.from_tensor_slices((X_test[idx], y_test[idx])).batch(512)
+            tasks = datamodule.create_tasks_from_split(X_train, y_train, X_test, y_test)
+        elif args.dataset in {"KDDCUP99", "CICIDS2017"}:
+            print(f"Loading benchmark preset from {args.dataset_root}")
+            split = datamodule.load_benchmark(dataset_root=args.dataset_root)
+            tasks = datamodule.create_tasks_from_split(
+                split.X_train,
+                split.y_train,
+                split.X_test,
+                split.y_test,
+            )
         else:
             csv_path = REPO_ROOT / "datasets" / "raw" / f"{args.dataset}.csv"
             X, y = datamodule.load_and_preprocess(csv_path)

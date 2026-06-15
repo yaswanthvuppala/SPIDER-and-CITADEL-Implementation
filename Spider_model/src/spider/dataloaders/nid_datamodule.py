@@ -5,6 +5,8 @@ from sklearn.preprocessing import MinMaxScaler, StandardScaler
 from sklearn.model_selection import train_test_split
 import os
 
+from shared.preprocessing import load_benchmark_split
+
 class NIDDataModule:
     DATASET_CONFIGS = {
         "KDDCUP99":   {"n_tasks": 5,  "features": 38,  "scaler": "standard"},
@@ -17,6 +19,7 @@ class NIDDataModule:
 
     def __init__(self, dataset_name: str, labeled_ratio: float = 0.20,
                  val_ratio: float = 0.05, test_ratio: float = 0.25, seed: int = 42):
+        self._dataset_name = dataset_name
         self.config = self.DATASET_CONFIGS[dataset_name]
         self.labeled_ratio = labeled_ratio
         self.val_ratio = val_ratio
@@ -86,6 +89,15 @@ class NIDDataModule:
         
         return X, y
 
+    def load_benchmark(self, dataset_root: str | None = None):
+        split = load_benchmark_split(
+            self._dataset_name,
+            dataset_root=dataset_root,
+            random_state=self.seed,
+        )
+        self.config["features"] = split.X_train.shape[1]
+        return split
+
     def generate_mock_data(self, samples=10000):
         print(f"Generating mock data for {self.config['n_tasks']} tasks...")
         rng = np.random.default_rng(self.seed)
@@ -103,20 +115,20 @@ class NIDDataModule:
         for i, idx in enumerate(task_splits):
             X_t, y_t = X[idx], y[idx]
 
-            X_tr, X_te, y_tr, y_te = train_test_split(
+            X_tr, X_te, y_tr, y_te = self._safe_train_test_split(
                 X_t, y_t, test_size=self.test_ratio,
-                random_state=self.seed, stratify=y_t
+                random_state=self.seed,
             )
-            X_tr, X_val, y_tr, y_val = train_test_split(
+            X_tr, X_val, y_tr, y_val = self._safe_train_test_split(
                 X_tr, y_tr,
                 test_size=self.val_ratio / (1 - self.test_ratio),
-                random_state=self.seed, stratify=y_tr
+                random_state=self.seed,
             )
             
             # stratify labeled/unlabeled split based on y_tr
-            X_l, X_u, y_l, _ = train_test_split(
+            X_l, X_u, y_l, _ = self._safe_train_test_split(
                 X_tr, y_tr, train_size=self.labeled_ratio,
-                random_state=self.seed, stratify=y_tr
+                random_state=self.seed,
             )
 
             # Build tf.data.Dataset for test evaluation
@@ -138,3 +150,35 @@ class NIDDataModule:
                 "cir":         float((y_l == 0).sum()) / max(float((y_l == 1).sum()), 1.0),
             })
         return tasks
+
+    def create_tasks_from_split(
+        self,
+        X_train: np.ndarray,
+        y_train: np.ndarray,
+        X_test: np.ndarray,
+        y_test: np.ndarray,
+    ) -> list[dict]:
+        tasks = self.create_tasks(X_train, y_train)
+        rng = np.random.default_rng(self.seed)
+        test_indices = rng.permutation(len(X_test))
+        test_splits = np.array_split(test_indices, len(tasks))
+        for task, idx in zip(tasks, test_splits):
+            task["X_test"] = X_test[idx]
+            task["y_test"] = y_test[idx]
+            task["test_ds"] = (
+                tf.data.Dataset
+                .from_tensor_slices((X_test[idx], y_test[idx]))
+                .batch(512)
+                .prefetch(tf.data.AUTOTUNE)
+            )
+        return tasks
+
+    @staticmethod
+    def _safe_train_test_split(X, y, **kwargs):
+        y_arr = np.asarray(y)
+        _, counts = np.unique(y_arr, return_counts=True)
+        stratify = y_arr if len(counts) > 1 and int(counts.min()) >= 2 else None
+        try:
+            return train_test_split(X, y, stratify=stratify, **kwargs)
+        except ValueError:
+            return train_test_split(X, y, stratify=None, **kwargs)

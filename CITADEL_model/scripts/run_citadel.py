@@ -58,6 +58,10 @@ def main():
                         help="Output directory")
     parser.add_argument("--train_csv", type=str, help="Path to training CSV (overrides config)")
     parser.add_argument("--test_csv", type=str, help="Path to testing CSV (overrides config)")
+    parser.add_argument("--dataset", type=str, choices=["KDDCUP99", "CICIDS2017"],
+                        help="Load a built-in benchmark preset from the datasets folder")
+    parser.add_argument("--dataset_root", type=str, default=str(REPO_ROOT / "datasets"),
+                        help="Root containing benchmark dataset folders")
     args = parser.parse_args()
 
     print("=" * 65)
@@ -90,24 +94,37 @@ def main():
         drop_cols=data_cfg.get("drop_cols", []),
     )
 
-    csv_paths = []
-    if args.train_csv:
-        csv_paths.append(args.train_csv)
-    elif "train_path" in data_cfg:
-        csv_paths.append(str(resolve_repo_path(data_cfg["train_path"], PROJECT_ROOT)))
-        
-    if args.test_csv:
-        csv_paths.append(args.test_csv)
-    elif "test_path" in data_cfg:
-        csv_paths.append(str(resolve_repo_path(data_cfg["test_path"], PROJECT_ROOT)))
+    dataset_name = args.dataset or data_cfg.get("dataset_name")
+    if dataset_name in {"KDDCUP99", "CICIDS2017"}:
+        X, y, feature_names = loader.load_benchmark(
+            dataset_name,
+            dataset_root=args.dataset_root,
+            random_state=cfg["hardware"]["seed"],
+        )
+        if args.max_samples and len(X) > args.max_samples:
+            print(f"  Limiting to {args.max_samples} samples ...")
+            rng = np.random.default_rng(cfg["hardware"]["seed"])
+            idx = rng.choice(len(X), size=args.max_samples, replace=False)
+            X, y = X[idx], y[idx]
+    else:
+        csv_paths = []
+        if args.train_csv:
+            csv_paths.append(args.train_csv)
+        elif "train_path" in data_cfg:
+            csv_paths.append(str(resolve_repo_path(data_cfg["train_path"], PROJECT_ROOT)))
 
-    df = loader.load(*csv_paths)
+        if args.test_csv:
+            csv_paths.append(args.test_csv)
+        elif "test_path" in data_cfg:
+            csv_paths.append(str(resolve_repo_path(data_cfg["test_path"], PROJECT_ROOT)))
 
-    if args.max_samples and len(df) > args.max_samples:
-        print(f"  Limiting to {args.max_samples} samples ...")
-        df = df.sample(n=args.max_samples, random_state=42).reset_index(drop=True)
+        df = loader.load(*csv_paths)
 
-    X, y, feature_names = loader.preprocess(df)
+        if args.max_samples and len(df) > args.max_samples:
+            print(f"  Limiting to {args.max_samples} samples ...")
+            df = df.sample(n=args.max_samples, random_state=42).reset_index(drop=True)
+
+        X, y, feature_names = loader.preprocess(df)
 
     # ── 2. Feature Selection ─────────────────────────────────
     print("\n[STEP 2] PCA Feature Selection ...")
